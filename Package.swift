@@ -1,6 +1,42 @@
 // swift-tools-version: 5.10
 import PackageDescription
 
+// EchoMail compat fork — `echomail-compat` branch.
+//
+// This Package.swift is intentionally trimmed from the upstream
+// `soniqo/speech-swift` manifest to expose only the products EchoMail
+// actually consumes. Source folders for the dropped targets remain on disk
+// so upstream merges from `main` don't create phantom delete-conflicts;
+// SPM will print a "found unhandled source files" warning for each — that's
+// expected. See FORK_NOTES.md for the merge / re-add workflow.
+//
+// What's kept:
+//   • AudioCommon          — shared protocols, audio I/O, HuggingFace downloader
+//   • ParakeetStreamingASR — streaming ASR with EOU detection (CoreML)
+//
+// What's gone (vs. upstream):
+//   • All MLX-using targets (Qwen3ASR/TTS, CosyVoiceTTS, PersonaPlex,
+//     SpeechVAD, SpeechEnhancement, SourceSeparation, VibeVoiceTTS,
+//     OmnilingualASR, Qwen3Chat, MADLADTranslation, MLXCommon)
+//   • Other ASR/TTS targets we don't link (ParakeetASR batch, KokoroTTS,
+//     NemotronStreamingASR, Qwen3TTSCoreML, SpeechWakeWord, SpeechCore,
+//     SpeechUI)
+//   • Executables (AudioCLI, AudioServer + their CLIs)
+//   • External deps no longer needed: mlx-swift, swift-argument-parser,
+//     hummingbird, hummingbird-websocket
+//
+// Remaining external dep: swift-transformers — range loosened to
+// `1.0.0..<2.0.0` so it co-resolves with mlx-swift-examples 2.29.x in
+// EchoMail (which transitively pins `1.0.0..<1.1.0`). The Hub APIs
+// AudioCommon uses (`HubApi(downloadBase:)`, `Hub.Repo(id:)`,
+// `hub.snapshot(from:matching:progressHandler:)`) are present unchanged
+// since 1.0.0, so this loosening is API-safe.
+//
+// Adding a model back: re-add the `.target(...)` and matching
+// `.library(...)` here, and re-add any external deps it pulls in. If the
+// new target uses MLX, you'll also need to re-add `mlx-swift` (and likely
+// loosen its range the same way as `swift-transformers`). See FORK_NOTES.md.
+
 let package = Package(
     name: "Qwen3Speech",
     platforms: [
@@ -9,100 +45,16 @@ let package = Package(
     ],
     products: [
         .library(
-            name: "Qwen3ASR",
-            targets: ["Qwen3ASR"]
-        ),
-        .library(
-            name: "Qwen3TTS",
-            targets: ["Qwen3TTS"]
-        ),
-        .library(
             name: "AudioCommon",
             targets: ["AudioCommon"]
         ),
         .library(
-            name: "CosyVoiceTTS",
-            targets: ["CosyVoiceTTS"]
-        ),
-        .library(
-            name: "PersonaPlex",
-            targets: ["PersonaPlex"]
-        ),
-        .library(
-            name: "SpeechVAD",
-            targets: ["SpeechVAD"]
-        ),
-        .library(
-            name: "SpeechEnhancement",
-            targets: ["SpeechEnhancement"]
-        ),
-        .library(
-            name: "SourceSeparation",
-            targets: ["SourceSeparation"]
-        ),
-        .library(
-            name: "ParakeetASR",
-            targets: ["ParakeetASR"]
-        ),
-        .library(
             name: "ParakeetStreamingASR",
             targets: ["ParakeetStreamingASR"]
-        ),
-        .library(
-            name: "NemotronStreamingASR",
-            targets: ["NemotronStreamingASR"]
-        ),
-        .library(
-            name: "VibeVoiceTTS",
-            targets: ["VibeVoiceTTS"]
-        ),
-        .library(
-            name: "OmnilingualASR",
-            targets: ["OmnilingualASR"]
-        ),
-        .library(
-            name: "SpeechCore",
-            targets: ["SpeechCore"]
-        ),
-        .library(
-            name: "KokoroTTS",
-            targets: ["KokoroTTS"]
-        ),
-        .library(
-            name: "Qwen3TTSCoreML",
-            targets: ["Qwen3TTSCoreML"]
-        ),
-        .library(
-            name: "Qwen3Chat",
-            targets: ["Qwen3Chat"]
-        ),
-        .library(
-            name: "MADLADTranslation",
-            targets: ["MADLADTranslation"]
-        ),
-        .library(
-            name: "SpeechUI",
-            targets: ["SpeechUI"]
-        ),
-        .library(
-            name: "SpeechWakeWord",
-            targets: ["SpeechWakeWord"]
-        ),
-        .executable(
-            name: "audio",
-            targets: ["AudioCLI"]
-        ),
-        .executable(
-            name: "audio-server",
-            targets: ["AudioServerCLI"]
         )
     ],
     dependencies: [
-        .package(url: "https://github.com/ml-explore/mlx-swift", from: "0.30.0"),
-        .package(url: "https://github.com/apple/swift-argument-parser", from: "1.5.0"),
-        .package(url: "https://github.com/huggingface/swift-transformers", from: "1.1.6"),
-        .package(url: "https://github.com/hummingbird-project/hummingbird.git", "2.5.0"..<"2.17.0"),
-        .package(url: "https://github.com/hummingbird-project/hummingbird-websocket.git", from: "2.6.0")
+        .package(url: "https://github.com/huggingface/swift-transformers", "1.0.0"..<"2.0.0")
     ],
     targets: [
         .target(
@@ -112,262 +64,15 @@ let package = Package(
             ]
         ),
         .target(
-            name: "MLXCommon",
-            dependencies: [
-                "AudioCommon",
-                .product(name: "MLX", package: "mlx-swift"),
-                .product(name: "MLXNN", package: "mlx-swift"),
-                .product(name: "MLXFast", package: "mlx-swift"),
-            ]
-        ),
-        .target(
-            name: "Qwen3ASR",
-            dependencies: [
-                "AudioCommon",
-                "MLXCommon",
-                "SpeechVAD",
-                .product(name: "MLX", package: "mlx-swift"),
-                .product(name: "MLXNN", package: "mlx-swift"),
-                .product(name: "MLXFast", package: "mlx-swift")
-            ]
-        ),
-        .target(
-            name: "Qwen3TTS",
-            dependencies: [
-                "AudioCommon",
-                "MLXCommon",
-                .product(name: "MLX", package: "mlx-swift"),
-                .product(name: "MLXNN", package: "mlx-swift"),
-                .product(name: "MLXFast", package: "mlx-swift")
-            ]
-        ),
-        .target(
-            name: "Qwen3TTSCoreML",
-            dependencies: [
-                "AudioCommon",
-            ]
-        ),
-        .target(
-            name: "CosyVoiceTTS",
-            dependencies: [
-                "AudioCommon",
-                "MLXCommon",
-                .product(name: "MLX", package: "mlx-swift"),
-                .product(name: "MLXNN", package: "mlx-swift"),
-                .product(name: "MLXFast", package: "mlx-swift")
-            ]
-        ),
-        .target(
-            name: "PersonaPlex",
-            dependencies: [
-                "AudioCommon",
-                "MLXCommon",
-                .product(name: "MLX", package: "mlx-swift"),
-                .product(name: "MLXNN", package: "mlx-swift"),
-                .product(name: "MLXFast", package: "mlx-swift")
-            ]
-        ),
-        .target(
-            name: "SpeechVAD",
-            dependencies: [
-                "AudioCommon",
-                "MLXCommon",
-                .product(name: "MLX", package: "mlx-swift"),
-                .product(name: "MLXNN", package: "mlx-swift"),
-            ]
-        ),
-        .target(
-            name: "SpeechEnhancement",
-            dependencies: [
-                "AudioCommon",
-                "MLXCommon",
-            ]
-        ),
-        .target(
-            name: "SourceSeparation",
-            dependencies: [
-                "AudioCommon",
-                "MLXCommon",
-                .product(name: "MLX", package: "mlx-swift"),
-                .product(name: "MLXNN", package: "mlx-swift"),
-                .product(name: "MLXFast", package: "mlx-swift"),
-            ]
-        ),
-        .target(
-            name: "ParakeetASR",
-            dependencies: [
-                "AudioCommon",
-            ]
-        ),
-        .target(
             name: "ParakeetStreamingASR",
             dependencies: [
-                "AudioCommon",
-            ]
-        ),
-        .target(
-            name: "NemotronStreamingASR",
-            dependencies: [
-                "AudioCommon",
-            ]
-        ),
-        .target(
-            name: "VibeVoiceTTS",
-            dependencies: [
-                "AudioCommon",
-                "MLXCommon",
-                .product(name: "MLX", package: "mlx-swift"),
-                .product(name: "MLXNN", package: "mlx-swift"),
-                .product(name: "MLXFast", package: "mlx-swift"),
-                .product(name: "MLXRandom", package: "mlx-swift"),
-                .product(name: "Transformers", package: "swift-transformers")
-            ]
-        ),
-        .target(
-            name: "OmnilingualASR",
-            dependencies: [
-                "AudioCommon",
-                "MLXCommon",
-                .product(name: "MLX", package: "mlx-swift"),
-                .product(name: "MLXNN", package: "mlx-swift"),
-                .product(name: "MLXFast", package: "mlx-swift")
-            ]
-        ),
-        .binaryTarget(
-            name: "CSpeechCore",
-            url: "https://github.com/soniqo/speech-core/releases/download/v0.0.6/SpeechCore.xcframework.zip",
-            checksum: "aca6733cd04b873e1f7a428993e8d4f23ffceed42f7507cd1196c0b89d34f170"
-        ),
-        .target(
-            name: "SpeechCore",
-            dependencies: [
-                "CSpeechCore",
-                "AudioCommon",
-            ]
-        ),
-        .target(
-            name: "KokoroTTS",
-            dependencies: [
-                "AudioCommon",
-            ],
-            resources: [
-                .process("Resources"),
-            ]
-        ),
-        .target(
-            name: "Qwen3Chat",
-            dependencies: [
-                "AudioCommon",
-                "MLXCommon",
-                .product(name: "MLX", package: "mlx-swift"),
-                .product(name: "MLXNN", package: "mlx-swift"),
-                .product(name: "MLXFast", package: "mlx-swift"),
-            ]
-        ),
-        .target(
-            name: "MADLADTranslation",
-            dependencies: [
-                "AudioCommon",
-                "MLXCommon",
-                .product(name: "MLX", package: "mlx-swift"),
-                .product(name: "MLXNN", package: "mlx-swift"),
-                .product(name: "MLXFast", package: "mlx-swift"),
-                .product(name: "Transformers", package: "swift-transformers"),
-            ]
-        ),
-        .target(
-            name: "SpeechUI",
-            dependencies: []
-        ),
-        .target(
-            name: "SpeechWakeWord",
-            dependencies: ["AudioCommon"]
-        ),
-        .target(
-            name: "AudioCLILib",
-            dependencies: [
-                "Qwen3ASR",
-                "Qwen3TTS",
-                "CosyVoiceTTS",
-                "Qwen3TTSCoreML",
-                "PersonaPlex",
-                "SpeechVAD",
-                "SpeechEnhancement",
-                "SourceSeparation",
-                "ParakeetASR",
-                "ParakeetStreamingASR",
-                "NemotronStreamingASR",
-                "OmnilingualASR",
-                "KokoroTTS",
-                "VibeVoiceTTS",
-                "MADLADTranslation",
-                "SpeechWakeWord",
-                "AudioCommon",
-                .product(name: "MLX", package: "mlx-swift"),
-                .product(name: "ArgumentParser", package: "swift-argument-parser")
-            ]
-        ),
-        .executableTarget(
-            name: "AudioCLI",
-            dependencies: ["AudioCLILib"]
-        ),
-        .target(
-            name: "AudioServer",
-            dependencies: [
-                "Qwen3ASR",
-                "Qwen3TTS",
-                "CosyVoiceTTS",
-                "PersonaPlex",
-                "SpeechEnhancement",
-                "AudioCommon",
-                .product(name: "Hummingbird", package: "hummingbird"),
-                .product(name: "HummingbirdWebSocket", package: "hummingbird-websocket")
-            ]
-        ),
-        .executableTarget(
-            name: "AudioServerCLI",
-            dependencies: [
-                "AudioServer",
-                .product(name: "ArgumentParser", package: "swift-argument-parser")
+                "AudioCommon"
             ]
         ),
         .testTarget(
-            name: "PersonaPlexTests",
-            dependencies: ["PersonaPlex", "AudioCommon", "Qwen3ASR"]
-        ),
-        .testTarget(
-            name: "Qwen3ASRTests",
-            dependencies: ["Qwen3ASR", "SpeechVAD", "AudioCommon"],
-            resources: [
-                .copy("Resources/test_audio.wav")
-            ]
-        ),
-        .testTarget(
-            name: "Qwen3TTSTests",
-            dependencies: ["Qwen3TTS", "Qwen3ASR", "AudioCommon"]
-        ),
-        .testTarget(
-            name: "Qwen3TTSCoreMLTests",
-            dependencies: ["Qwen3TTSCoreML", "Qwen3ASR", "AudioCommon"]
-        ),
-        .testTarget(
-            name: "CosyVoiceTTSTests",
-            dependencies: ["CosyVoiceTTS", "AudioCommon"]
-        ),
-        .testTarget(
-            name: "SpeechVADTests",
+            name: "AudioCommonTests",
             dependencies: [
-                "SpeechVAD",
-                "AudioCommon",
-                .product(name: "MLX", package: "mlx-swift"),
-            ]
-        ),
-        .testTarget(
-            name: "ParakeetASRTests",
-            dependencies: ["ParakeetASR", "AudioCommon"],
-            resources: [
-                .copy("Resources/test_audio.wav"),
-                .copy("Resources/test_audio_german.wav")
+                "AudioCommon"
             ]
         ),
         .testTarget(
@@ -375,125 +80,6 @@ let package = Package(
             dependencies: ["ParakeetStreamingASR", "AudioCommon"],
             resources: [
                 .copy("Resources/test_audio.wav")
-            ]
-        ),
-        .testTarget(
-            name: "NemotronStreamingASRTests",
-            dependencies: ["NemotronStreamingASR", "AudioCommon", "KokoroTTS"],
-            resources: [
-                .copy("Resources/test_audio.wav")
-            ]
-        ),
-        .testTarget(
-            name: "OmnilingualASRTests",
-            dependencies: ["OmnilingualASR", "AudioCommon"],
-            resources: [
-                .copy("Resources/test_audio.wav"),
-                .copy("Resources/fleurs_en.wav"),
-                .copy("Resources/fleurs_hi.wav"),
-                .copy("Resources/fleurs_fr.wav"),
-                .copy("Resources/fleurs_ar.wav")
-            ]
-        ),
-        .testTarget(
-            name: "AudioCommonTests",
-            dependencies: [
-                "AudioCommon",
-            ]
-        ),
-        .testTarget(
-            name: "KokoroTTSTests",
-            dependencies: [
-                "KokoroTTS",
-                "AudioCommon",
-                "Qwen3ASR",
-            ]
-        ),
-        .testTarget(
-            name: "SpeechEnhancementTests",
-            dependencies: [
-                "SpeechEnhancement",
-                "AudioCommon",
-                .product(name: "MLX", package: "mlx-swift"),
-            ]
-        ),
-        .testTarget(
-            name: "SourceSeparationTests",
-            dependencies: [
-                "SourceSeparation",
-                "AudioCommon",
-                .product(name: "MLX", package: "mlx-swift"),
-            ]
-        ),
-        .testTarget(
-            name: "VibeVoiceTTSTests",
-            dependencies: [
-                "VibeVoiceTTS",
-                "NemotronStreamingASR",
-                "AudioCommon",
-                .product(name: "MLX", package: "mlx-swift"),
-            ]
-        ),
-        .testTarget(
-            name: "Qwen3ChatTests",
-            dependencies: [
-                "Qwen3Chat",
-                "AudioCommon",
-            ]
-        ),
-        .testTarget(
-            name: "MADLADTranslationTests",
-            dependencies: [
-                "MADLADTranslation",
-                "AudioCommon",
-            ]
-        ),
-        .testTarget(
-            name: "AudioCLITests",
-            dependencies: [
-                "AudioCLILib",
-                .product(name: "ArgumentParser", package: "swift-argument-parser")
-            ]
-        ),
-        .testTarget(
-            name: "AudioServerTests",
-            dependencies: [
-                "AudioServer"
-            ]
-        ),
-        .testTarget(
-            name: "SpeechCoreTests",
-            dependencies: [
-                "SpeechCore",
-                "AudioCommon",
-                "SpeechVAD",
-                "KokoroTTS",
-                "ParakeetASR"
-            ]
-        ),
-        .testTarget(
-            name: "SpeechUITests",
-            dependencies: [
-                "SpeechUI",
-                "ParakeetStreamingASR",
-                "AudioCommon"
-            ],
-            resources: [
-                .copy("Resources/test_audio.wav")
-            ]
-        ),
-        .testTarget(
-            name: "SpeechWakeWordTests",
-            dependencies: [
-                "SpeechWakeWord",
-                "AudioCommon"
-            ],
-            resources: [
-                .copy("Resources/fbank_input.wav"),
-                .copy("Resources/fbank_reference.bin"),
-                .copy("Resources/kws_light_up.wav"),
-                .copy("Resources/kws_lovely_child.wav"),
-                .copy("Resources/ref_encoder_light_up.bin")
             ]
         )
     ]
