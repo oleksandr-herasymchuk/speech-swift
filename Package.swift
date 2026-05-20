@@ -13,12 +13,15 @@ import PackageDescription
 // What's kept:
 //   • AudioCommon          — shared protocols, audio I/O, HuggingFace downloader
 //   • ParakeetStreamingASR — streaming ASR with EOU detection (CoreML)
+//   • KokoroTTS            — Kokoro 82M neural TTS (CoreML) — re-added for
+//     EchoMail feature 005; uses only AudioCommon + CoreML + NaturalLanguage,
+//     no MLX.
 //
 // What's gone (vs. upstream):
 //   • All MLX-using targets (Qwen3ASR/TTS, CosyVoiceTTS, PersonaPlex,
 //     SpeechVAD, SpeechEnhancement, SourceSeparation, VibeVoiceTTS,
 //     OmnilingualASR, Qwen3Chat, MADLADTranslation, MLXCommon)
-//   • Other ASR/TTS targets we don't link (ParakeetASR batch, KokoroTTS,
+//   • Other ASR/TTS targets we don't link (ParakeetASR batch,
 //     NemotronStreamingASR, Qwen3TTSCoreML, SpeechWakeWord, SpeechCore,
 //     SpeechUI)
 //   • Executables (AudioCLI, AudioServer + their CLIs)
@@ -51,6 +54,10 @@ let package = Package(
         .library(
             name: "ParakeetStreamingASR",
             targets: ["ParakeetStreamingASR"]
+        ),
+        .library(
+            name: "KokoroTTS",
+            targets: ["KokoroTTS"]
         )
     ],
     dependencies: [
@@ -67,6 +74,15 @@ let package = Package(
             name: "ParakeetStreamingASR",
             dependencies: [
                 "AudioCommon"
+            ]
+        ),
+        .target(
+            name: "KokoroTTS",
+            dependencies: [
+                "AudioCommon"
+            ],
+            resources: [
+                .process("Resources")
             ]
         ),
         .testTarget(
